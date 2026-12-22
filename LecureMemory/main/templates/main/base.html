@@ -4,7 +4,6 @@
 <html lang="en"
       data-theme="{% if request.COOKIES.lecturememory_theme == 'light' %}light{% else %}dark{% endif %}"
       data-bs-theme="{% if request.COOKIES.lecturememory_theme == 'light' %}light{% else %}dark{% endif %}">
-
 <head>
 
     <meta charset="UTF-8">
@@ -16,6 +15,48 @@
           content="{% if request.COOKIES.lecturememory_theme == 'light' %}#f8fafc{% else %}#0f172a{% endif %}">
 
     <title>{% block title %}LectureMemory{% endblock %}</title>
+
+    <!-- Search and Social Media Preview -->
+
+    <meta name="description"
+          content="Transform your lectures into smarter learning experiences with AI.">
+
+    {% static 'main/images/share-preview.jpg' as share_preview_path %}
+
+    <!-- Open Graph -->
+
+    <meta property="og:type" content="website">
+
+    <meta property="og:site_name" content="LectureMemory">
+
+    <meta property="og:title" content="LectureMemory">
+
+    <meta property="og:description"
+          content="Transform your lectures into smarter learning experiences with AI.">
+
+    <meta property="og:url"
+          content="{{ request.scheme }}://{{ request.get_host }}{% url 'main:home' %}">
+
+    <meta property="og:image"
+          content="{{ request.scheme }}://{{ request.get_host }}{{ share_preview_path }}">
+
+    <meta property="og:image:alt"
+          content="LectureMemory - AI-Powered Learning Workspace">
+
+    <!-- Twitter / X -->
+
+    <meta name="twitter:card" content="summary_large_image">
+
+    <meta name="twitter:title" content="LectureMemory">
+
+    <meta name="twitter:description"
+          content="Transform your lectures into smarter learning experiences with AI.">
+
+    <meta name="twitter:image"
+          content="{{ request.scheme }}://{{ request.get_host }}{{ share_preview_path }}">
+
+    <meta name="twitter:image:alt"
+          content="LectureMemory - AI-Powered Learning Workspace">
 
     <!-- Bootstrap CSS -->
 
