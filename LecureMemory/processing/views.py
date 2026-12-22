@@ -1,4 +1,5 @@
 import logging
+import shutil
 import tempfile
 from pathlib import Path
 from threading import Thread
@@ -37,6 +38,21 @@ logger = logging.getLogger(__name__)
 # Background Processing
 # ==========================================
 
+def copy_to_local(field_file, destination):
+
+    with field_file.storage.open(field_file.name, "rb") as source:
+
+        with destination.open("wb") as target:
+
+            shutil.copyfileobj(
+                source,
+                target,
+                length=1024 * 1024
+            )
+
+    return str(destination)
+
+
 def process_lecture_background(job_id):
 
     close_old_connections()
@@ -56,33 +72,59 @@ def process_lecture_background(job_id):
         has_pdf = bool(lecture.pdf_file)
         has_video = bool(lecture.video_file)
 
-        # Stage 1: Extract PDF text
-        stage = 'PDF extraction'
+        with tempfile.TemporaryDirectory() as workspace:
 
-        if has_pdf:
-            job.extracted_text = extract_pdf_text(
-                lecture.pdf_file.path
+            temp_dir = Path(workspace)
+
+            # Stage 1: Extract PDF text
+
+            stage = 'PDF extraction'
+
+            original_pdf_path = None
+
+            if has_pdf:
+
+                original_pdf_path = copy_to_local(
+                    lecture.pdf_file,
+                    temp_dir / "lecture.pdf"
+                )
+
+                job.extracted_text = extract_pdf_text(
+                    original_pdf_path
+                )
+
+            else:
+
+                job.extracted_text = ''
+
+            job.progress = 25
+
+            job.status = (
+                'transcribing' if has_video else 'analyzing'
             )
-        else:
-            job.extracted_text = ''
 
-        job.progress = 25
-        job.status = (
-            'transcribing' if has_video else 'analyzing'
-        )
-        job.save()
+            job.save()
 
-        # Stage 2: Transcribe video
-        stage = 'Video transcription'
+            # Stage 2: Transcribe video
 
-        if has_video:
+            stage = 'Video transcription'
 
-            with tempfile.TemporaryDirectory() as temp_dir:
+            if has_video:
 
-                audio_path = Path(temp_dir) / "lecture.mp3"
+                extension = (
+                    Path(lecture.video_file.name).suffix
+                    or ".mp4"
+                )
+
+                video_path = copy_to_local(
+                    lecture.video_file,
+                    temp_dir / f"lecture{extension}"
+                )
+
+                audio_path = temp_dir / "lecture.mp3"
 
                 extract_audio(
-                    lecture.video_file.path,
+                    video_path,
                     audio_path
                 )
 
@@ -90,71 +132,73 @@ def process_lecture_background(job_id):
                     audio_path
                 )
 
-        else:
-            job.transcript = ''
+            else:
 
-        job.progress = 50
-        job.status = 'analyzing'
-        job.save()
+                job.transcript = ''
 
-        # Validate extracted content
-        stage = 'Content validation'
+            job.progress = 50
+            job.status = 'analyzing'
+            job.save()
 
-        if (
-            not job.extracted_text.strip()
-            and not job.transcript.strip()
-        ):
-            raise ValueError(
-                'No readable lecture content was found.'
+            # Validate extracted content
+
+            stage = 'Content validation'
+
+            if (
+                not job.extracted_text.strip()
+                and not job.transcript.strip()
+            ):
+
+                raise ValueError(
+                    'No readable lecture content was found.'
+                )
+
+            # Stage 3: AI analysis
+
+            stage = 'AI analysis'
+
+            analysis = analyze_lecture(
+                job.extracted_text,
+                job.transcript
             )
 
-        # Stage 3: AI analysis
-        stage = 'AI analysis'
+            job.analysis_result = {
+                'content': analysis
+            }
 
-        analysis = analyze_lecture(
-            job.extracted_text,
-            job.transcript
-        )
+            job.progress = 75
+            job.status = 'generating'
+            job.save()
 
-        job.analysis_result = {
-            'content': analysis
-        }
+            # Stage 4: Generate enhanced PDF
 
-        job.progress = 75
-        job.status = 'generating'
-        job.save()
+            stage = 'Enhanced PDF generation'
 
-        # Stage 4: Generate enhanced PDF
-        stage = 'Enhanced PDF generation'
-
-        original_pdf_path = (
-            lecture.pdf_file.path if has_pdf else None
-        )
-
-        pdf_data = generate_enhanced_pdf(
-            original_pdf_path,
-            analysis
-        )
-
-        job.enhanced_pdf.save(
-            f"lecture_{lecture.pk}_enhanced.pdf",
-            ContentFile(pdf_data),
-            save=False
-        )
-
-        with transaction.atomic():
-
-            job.mark_completed()
-
-            lecture.status = 'completed'
-            lecture.save(
-                update_fields=['status', 'updated_at']
+            pdf_data = generate_enhanced_pdf(
+                original_pdf_path,
+                analysis
             )
 
-        logger.info(
-            "Processing completed for job %s",
-            job_id
-        )
+            job.enhanced_pdf.save(
+                f"lecture_{lecture.pk}_enhanced.pdf",
+                ContentFile(pdf_data),
+                save=False
+            )
+
+            with transaction.atomic():
+
+                job.mark_completed()
+
+                lecture.status = 'completed'
+
+                lecture.save(
+                    update_fields=['status', 'updated_at']
+                )
+
+            logger.info(
+                "Processing completed for job %s",
+                job_id
+            )
 
     except Exception:
 
@@ -175,6 +219,7 @@ def process_lecture_background(job_id):
                     )
 
                     lecture.status = 'failed'
+
                     lecture.save(
                         update_fields=['status', 'updated_at']
                     )
@@ -226,7 +271,9 @@ def launch_background_processing(job_id):
             )
 
             lecture = job.lecture
+
             lecture.status = 'failed'
+
             lecture.save(
                 update_fields=['status', 'updated_at']
             )
@@ -312,6 +359,7 @@ def start_processing(request, lecture_id):
         job.refresh_from_db()
 
         lecture.status = 'processing'
+
         lecture.save(
             update_fields=['status', 'updated_at']
         )
@@ -324,6 +372,7 @@ def start_processing(request, lecture_id):
         job.mark_started()
 
         # Start the thread after the database commit
+
         transaction.on_commit(
             lambda job_id=job.pk:
                 launch_background_processing(job_id)
@@ -355,15 +404,22 @@ def processing_status(request, pk):
     )
 
     response = JsonResponse({
+
         'id': job.pk,
+
         'status': job.status,
+
         'status_display': job.get_status_display(),
+
         'progress': job.progress,
+
         'error_message': job.error_message,
+
         'is_finished': job.status in [
             'completed',
             'failed'
         ],
+
     })
 
     response['Cache-Control'] = 'no-store'
@@ -451,11 +507,13 @@ def processing_delete(request, pk):
         lecture = job.lecture
 
         storage = job.enhanced_pdf.storage
+
         file_name = job.enhanced_pdf.name
 
         job.delete()
 
         lecture.status = 'pending'
+
         lecture.save(
             update_fields=['status', 'updated_at']
         )
@@ -465,6 +523,7 @@ def processing_delete(request, pk):
             def delete_generated_file():
 
                 try:
+
                     storage.delete(file_name)
 
                 except Exception:
@@ -486,6 +545,7 @@ def processing_delete(request, pk):
     return redirect(
         'processing:processing_list'
     )
+
 
 # ==========================================
 # Download Protected Enhanced PDF
@@ -547,6 +607,6 @@ def download_enhanced_pdf(request, pk):
         content_type='application/pdf'
     )
 
-    response['X-Content-Type-Options'] = 'nosniff'
+    response["X-Content-Type-Options"] = "nosniff"
 
     return response
