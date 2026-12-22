@@ -1,13 +1,11 @@
 from django.db import models
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
+from django.core.files.storage import storages
 
 
 def get_avatar_storage():
-    return FileSystemStorage(
-        location=settings.MEDIA_ROOT,
-        base_url=settings.MEDIA_URL
-    )
+
+    return storages["default"]
 
 
 class Profile(models.Model):
@@ -25,4 +23,5 @@ class Profile(models.Model):
     )
 
     def __str__(self):
+
         return self.user.username

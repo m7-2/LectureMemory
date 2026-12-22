@@ -201,7 +201,47 @@ MEDIA_URL = '/media/'
 
 MEDIA_ROOT = DATA_DIR / 'media'
 
+# Cloud Storage Configuration
 
+USE_S3_STORAGE = (
+    IS_RAILWAY
+    and os.getenv("USE_S3_STORAGE", "0") == "1"
+)
+
+S3_STORAGE_OPTIONS = {
+    "bucket_name": os.getenv("S3_BUCKET_NAME"),
+    "access_key": os.getenv("S3_ACCESS_KEY_ID"),
+    "secret_key": os.getenv("S3_SECRET_ACCESS_KEY"),
+    "endpoint_url": os.getenv("S3_ENDPOINT_URL"),
+    "region_name": os.getenv("S3_REGION", "auto"),
+    "addressing_style": "virtual",
+    "signature_version": "s3v4",
+    "default_acl": None,
+    "file_overwrite": False,
+    "querystring_auth": True,
+    "max_memory_size": 8 * 1024 * 1024,
+}
+
+
+STORAGES = {
+
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+
+}
+
+
+if USE_S3_STORAGE:
+
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": S3_STORAGE_OPTIONS,
+    }
 # Email Configuration
 
 SMTP_EMAIL = os.getenv("SMTP_EMAIL", "")
