@@ -62,8 +62,8 @@ def visible_lectures(user):
 @login_required
 def lecture_list(request):
 
-    lectures = manageable_lectures(
-        request.user
+    lectures = Lecture.objects.filter(
+        user=request.user
     ).select_related(
         'subject',
         'user'
@@ -74,7 +74,6 @@ def lecture_list(request):
         'lectures/lecture_list.html',
         {'lectures': lectures}
     )
-
 
 # Create lecture
 

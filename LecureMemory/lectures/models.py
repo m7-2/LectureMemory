@@ -31,6 +31,14 @@ class Lecture(models.Model):
         related_name='lectures'
     )
 
+    source_lecture = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='saved_copies'
+    )
+
     title = models.CharField(max_length=200)
 
     description = models.TextField(blank=True)
@@ -51,15 +59,11 @@ class Lecture(models.Model):
         ]
     )
 
-    # AI processing status
-
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
         default='pending'
     )
-
-    # Publication status
 
     publication_status = models.CharField(
         max_length=20,
@@ -98,6 +102,14 @@ class Lecture(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'source_lecture'],
+                name='unique_user_saved_lecture'
+            )
+        ]
 
     def __str__(self):
         return self.title

@@ -63,27 +63,39 @@
                     <dl class="row small mb-3">
 
                         <dt class="col-5 text-body-secondary fw-normal">
+
                             Subject
+
                         </dt>
 
                         <dd class="col-7 text-break">
+
                             {{ lecture.subject.name }}
+
                         </dd>
 
                         <dt class="col-5 text-body-secondary fw-normal">
+
                             Uploaded by
+
                         </dt>
 
                         <dd class="col-7 text-break">
+
                             {{ lecture.user.username }}
+
                         </dd>
 
                         <dt class="col-5 text-body-secondary fw-normal">
+
                             Published
+
                         </dt>
 
                         <dd class="col-7">
+
                             {{ lecture.published_at|date:"M d, Y" }}
+
                         </dd>
 
                     </dl>
@@ -92,7 +104,7 @@
 
                 </div>
 
-                <div class="card-footer">
+                <div class="card-footer d-grid gap-2">
 
                     <a class="btn btn-outline-primary w-100"
                        href="{% url 'lectures:lecture_detail' lecture.pk %}">
@@ -102,6 +114,81 @@
                         <i class="bi bi-arrow-right ms-1"></i>
 
                     </a>
+
+                    {% if lecture.user_id != request.user.id %}
+
+                        {% if lecture.pk in saved_source_ids %}
+
+                            <a class="btn btn-outline-success w-100"
+                               href="{% url 'lectures:lecture_list' %}">
+
+                                <i class="bi bi-check-circle me-1"></i>
+
+                                Saved to My Lectures
+
+                            </a>
+
+                        {% elif subjects %}
+
+                            <form method="post"
+                                  action="{% url 'lectures:save_public_lecture' lecture.pk %}"
+                                  class="d-grid gap-2 mt-2">
+
+                                {% csrf_token %}
+
+                                <label class="form-label mb-0"
+                                       for="subject-{{ lecture.pk }}">
+
+                                    Save to subject
+
+                                </label>
+
+                                <select class="form-select"
+                                        name="subject"
+                                        id="subject-{{ lecture.pk }}"
+                                        required>
+
+                                    <option value="">
+
+                                        Select a subject
+
+                                    </option>
+
+                                    {% for subject in subjects %}
+
+                                        <option value="{{ subject.pk }}">
+
+                                            {{ subject.name }}
+
+                                        </option>
+
+                                    {% endfor %}
+
+                                </select>
+
+                                <button type="submit"
+                                        class="btn btn-primary w-100">
+
+                                    <i class="bi bi-bookmark-plus me-1"></i>
+
+                                    Save to My Lectures
+
+                                </button>
+
+                            </form>
+
+                        {% else %}
+
+                            <a class="btn btn-outline-primary w-100"
+                               href="{% url 'subjects:subject_create' %}">
+
+                                Create a Subject First
+
+                            </a>
+
+                        {% endif %}
+
+                    {% endif %}
 
                 </div>
 
